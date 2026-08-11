@@ -1,0 +1,61 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# local bundle output
+.expo-export/
+
+# Regenerable audio artifacts.
+# Synth output       -> python tools/synth_cowbell.py
+# A/B comparisons    -> python tools/compare_variants.py, tools/ab_bells.py
+# Intermediate cuts  -> python tools/cut_samples.py
+assets/_*.wav
+assets/cowbell_*.wav
+assets/variant_*.wav
+assets/bell/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Source video recordings of the bell. Kept on disk, out of git history:
+# large, and assets/raw/*.wav is a lossless extraction of their audio.
+assets/*.MOV

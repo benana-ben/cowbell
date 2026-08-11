@@ -1,0 +1,22 @@
+{
+  "name": "cowbell",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "expo": "~57.0.12",
+    "expo-audio": "~57.0.3",
+    "expo-haptics": "~57.0.1",
+    "expo-sensors": "~57.0.2",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.2"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "test": "node tools/test_detector.mjs"
+  },
+  "private": true
+}

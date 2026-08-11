@@ -1,0 +1,112 @@
+# Cowbell
+
+An iOS app that rings a real Mississippi State cowbell when you swing your phone.
+
+The bell is not synthesized and it is not a stock sample. It is a recording of an
+actual cowbell, analyzed and cut into a playable sample set.
+
+## Why it sounds right
+
+The naive version of this app plays one sound when the phone is shaken. That is
+not how a bell works. A hand-rung cowbell strikes on **every direction reversal**,
+harder swings are **louder**, and the clapper often catches the far wall on the
+same swing to produce a **double hit**. All three behaviors are modeled here, and
+the numbers behind them were measured rather than guessed.
+
+Measured from the source recording (`assets/raw/take2.wav`):
+
+| Property | Value |
+|---|---|
+| Fundamental | 681 Hz, with a 619 Hz companion mode |
+| Decay to −20 dB | 210 ms |
+| Ringing rate | 7.9 strikes/sec |
+| Swing period | ~135 ms |
+| Clapper double-hit | ~60 ms after the primary strike |
+
+The two close modes at 681 and 619 Hz are what give a real cowbell its warble. A
+cowbell shell is not perfectly symmetric, so its bending modes split slightly and
+beat against each other. Synthesis tends to miss this; a recording gets it free.
+
+The detector's refractory period is set to 45 ms specifically so the clapper
+double-hit survives while a single swing still cannot machine-gun.
+
+## Layout
+
+```
+App.js                     UI, audio voice pool, sensor wiring
+src/swingDetector.js       Pure swing-detection logic, no framework deps
+assets/final/              The four bell samples the app ships
+assets/raw/                Extracted audio from the source recordings
+assets/bell/               Intermediate cuts from both candidate bells
+tools/                     Analysis and sample preparation (Python, stdlib only)
+```
+
+`src/swingDetector.js` is deliberately free of React Native imports so it can be
+tested under plain Node.
+
+## Tools
+
+All Python, standard library only, no dependencies.
+
+| Script | Does |
+|---|---|
+| `tools/analyze_raw.py` | Level, clipping, noise floor, onsets, partials, decay |
+| `tools/analyze2.py` | Second pass: short-window spectra, gap histogram |
+| `tools/cut_samples.py` | Cuts clean single strikes, gated and normalized |
+| `tools/ab_bells.py` | Renders two candidate bells side by side |
+| `tools/synth_cowbell.py` | Synthesized fallback bell, kept for reference |
+| `tools/test_detector.mjs` | Validates the detector against measured rhythm (Node) |
+
+Audio extraction from the source `.MOV` files uses ffmpeg, supplied by the
+`imageio-ffmpeg` Python package rather than a system install.
+
+## Running it
+
+Requires Node. Then:
+
+```bash
+npx expo install          # first time
+npx expo start
+```
+
+Scan the QR code with the Expo Go app on your iPhone. No Mac, no Xcode, no Apple
+Developer account needed for development.
+
+Test the detector without a phone:
+
+```bash
+node tools/test_detector.mjs
+```
+
+Rebuild the sample set from the source recordings:
+
+```bash
+python tools/cut_samples.py
+```
+
+## Provenance
+
+Every sample the app ships traces back through `tools/` to a recording of the
+actual bell. `assets/raw/take2.wav` is the source of record and is committed.
+
+The original `.MOV` recordings the audio came from are kept on disk but are
+deliberately **not** in git history, since they are 17 MB and `assets/raw/`
+already holds a lossless extraction of their audio. If those files matter to
+you, back them up separately. To regenerate `assets/raw/` from them:
+
+```bash
+python -c "import imageio_ffmpeg,subprocess;ff=imageio_ffmpeg.get_ffmpeg_exe();\
+subprocess.run([ff,'-y','-i','assets/IMG_9190.MOV','-map','0:a:0','-vn','-ac','1',\
+'-ar','48000','-c:a','pcm_s16le','assets/raw/take2.wav'])"
+```
+
+## Known gaps
+
+- **No velocity layers yet.** The cleanest cuts come from the end of the take,
+  where the bell was allowed to decay untouched, so they are all moderate-force
+  strikes. Volume currently scales a moderate strike rather than switching to a
+  genuinely harder one. Fixing it needs a second recording: six to eight single
+  rings, hard to soft, each allowed to die completely.
+- **Detector thresholds are calibrated against synthetic motion** matching the
+  measured rhythm, not against real accelerometer traces. They will likely want
+  adjusting on a real phone.
