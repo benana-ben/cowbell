@@ -32,8 +32,7 @@
       "favicon": "./assets/icons/favicon.png"
     },
     "plugins": [
-      "expo-audio",
-      "expo-status-bar"
+      "expo-audio"
     ]
   }
 }

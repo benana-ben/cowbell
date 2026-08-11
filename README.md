@@ -60,6 +60,29 @@ All Python, standard library only, no dependencies.
 Audio extraction from the source `.MOV` files uses ffmpeg, supplied by the
 `imageio-ffmpeg` Python package rather than a system install.
 
+## Expo SDK is pinned to 54, deliberately
+
+**Do not upgrade the SDK without checking the phone first.**
+
+Expo Go supports exactly one SDK version at a time, not a range. Since roughly
+SDK 51 it ships supporting only the newest, and which build the App Store serves
+you is capped by your iOS version. The target device here reports:
+
+```
+Client version 1017756
+Supported SDK  54
+```
+
+So the project is pinned to SDK 54 to match. `create-expo-app` scaffolds the
+newest SDK (57 at time of writing), which will not open on this phone.
+
+To check the device before changing anything: Expo Go, Settings tab, read the
+supported SDK. That number is authoritative; guessing costs a full
+reinstall cycle each time.
+
+Note that module versioning differs at this SDK: `expo-audio` is `~1.1.1` rather
+than tracking the SDK number, which it does from 56 onward.
+
 ## Running it
 
 Requires Node. Then:

@@ -59,3 +59,6 @@ __pycache__/
 # Source video recordings of the bell. Kept on disk, out of git history:
 # large, and assets/raw/*.wav is a lossless extraction of their audio.
 assets/*.MOV
+
+# QR helper output
+expo_qr.png
