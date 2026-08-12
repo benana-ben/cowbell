@@ -123,6 +123,29 @@ subprocess.run([ff,'-y','-i','assets/IMG_9190.MOV','-map','0:a:0','-vn','-ac','1
 '-ar','48000','-c:a','pcm_s16le','assets/raw/take2.wav'])"
 ```
 
+## Wanted for v1.01
+
+**Haptics that track the motion.** Today the haptic is binary: one Heavy impact
+above 0.75 velocity, nothing below. It should instead follow how the bell is
+actually being rung, so slow ringing and fast ringing feel different in the hand
+rather than producing the same thump or none at all.
+
+Worth knowing before starting:
+
+- The cheap version maps velocity onto `ImpactFeedbackStyle` (Soft, Light,
+  Medium, Rigid, Heavy). Better than binary, still stepped rather than continuous.
+- The taptic engine will not keep up with sustained fast ringing. At the measured
+  7.9 strikes/sec the requests need throttling or coalescing, or they queue and
+  drift out of sync with the audio, which feels worse than no haptics at all.
+- Genuinely continuous, parameterized haptics means iOS Core Haptics with
+  intensity and sharpness curves. That is not reachable from `expo-haptics` and
+  would need a development build instead of Expo Go, which also means an Apple
+  Developer account. Worth confirming the stepped version is not good enough
+  before taking that on.
+- The swing rate is already available: `SwingDetector` returns `dtMs` alongside
+  velocity on every strike, so ring tempo can drive the haptic without any new
+  sensor work.
+
 ## Known gaps
 
 - **No velocity layers yet.** The cleanest cuts come from the end of the take,
