@@ -56,6 +56,7 @@ All Python, standard library only, no dependencies.
 | `tools/ab_bells.py` | Renders two candidate bells side by side |
 | `tools/synth_cowbell.py` | Synthesized fallback bell, kept for reference |
 | `tools/test_detector.mjs` | Validates the detector against measured rhythm (Node) |
+| `tools/start.mjs` | Starts the dev server with the LAN address pinned (Node) |
 
 Audio extraction from the source `.MOV` files uses ffmpeg, supplied by the
 `imageio-ffmpeg` Python package rather than a system install.
@@ -89,11 +90,40 @@ Requires Node. Then:
 
 ```bash
 npx expo install          # first time
-npx expo start
+npm start
 ```
 
 Scan the QR code with the Expo Go app on your iPhone. No Mac, no Xcode, no Apple
 Developer account needed for development.
+
+### Use `npm start`, not `npx expo start`
+
+`npm start` runs `tools/start.mjs`, which resolves this machine's real LAN
+address and pins `REACT_NATIVE_PACKAGER_HOSTNAME` to it before handing off to
+Expo. That is not decoration. Expo otherwise picks the address for the QR code
+by taking the first non-internal IPv4 Node reports, and this machine carries
+four disconnected adapters holding `169.254.x.x` link-local addresses:
+
+```
+Ethernet 3                     169.254.189.107   Disconnected   metric 5
+Wi-Fi 2                        169.254.174.144   Disconnected   metric 25
+Wi-Fi 4                        169.254.37.28     Disconnected   metric 25
+Bluetooth Network Connection   169.254.131.44    Disconnected   metric 65
+Wi-Fi                          192.168.1.166     Connected      metric 30
+```
+
+Windows ranks `Ethernet 3` ahead of the Wi-Fi that actually carries traffic.
+When one of the link-local addresses wins, the QR encodes a host the phone can
+never reach and the scan hangs until it times out. Which adapter is enumerated
+varies between runs, so this fails intermittently -- it once failed four
+attempts in a row and then worked on the fifth, with nothing changed.
+
+The address is resolved at each start rather than hardcoded, so it survives
+DHCP lease changes and moving between networks. `--tunnel` and `--localhost`
+are passed through untouched.
+
+If a scan ever hangs, read the address the server prints before blaming the
+app. A `169.254.x.x` host means Wi-Fi is down, not that the code broke.
 
 Test the detector without a phone:
 
