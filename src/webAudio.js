@@ -31,12 +31,15 @@ export async function initWebAudio(modules) {
   if (!Ctor) return false;
   ctx = new Ctor();
 
-  // Safari 16.4+: declaring playback keeps the ringer switch from muting us,
-  // which is the web counterpart of playsInSilentMode on native.
+  // Declaring playback is the web counterpart of playsInSilentMode on native.
+  // Tested on iOS 2026-08-31: it does NOT defeat the ringer switch -- the page
+  // stays silent with the switch on, audioSession set or not. Kept because it
+  // is correct per spec, costs nothing, and may matter on other browsers, but
+  // do not rely on it. Ringing with the ringer off needs the native build.
   try {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
   } catch {
-    // Older Safari has no audioSession; the ringer switch will win there.
+    // Older Safari has no audioSession at all.
   }
 
   buffers = await Promise.all(modules.map(async (mod) => {

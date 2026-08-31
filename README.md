@@ -240,10 +240,11 @@ Worth knowing before starting:
 - **Detector thresholds are calibrated against synthetic motion** matching the
   measured rhythm, not against real accelerometer traces. They will likely want
   adjusting on a real phone.
-- **The web build's behavior with the ringer switch off is unverified.**
-  `src/webAudio.js` sets `navigator.audioSession.type` where Safari supports it
-  (16.4+), which should let it ring through the switch the way
-  `playsInSilentMode` does natively, but that has not been tested. Older Safari
-  has no such API and the switch will win there.
+- **The web build will not ring with the ringer switch on silent.** Tested on
+  iOS, 2026-08-31. `src/webAudio.js` sets `navigator.audioSession.type` to
+  `playback`, the web counterpart of `playsInSilentMode`, and iOS ignores it:
+  the page stays silent. This is the one thing the native build does that the
+  web build cannot, and it is not a small thing for an app meant to be rung at
+  a game. Ringer on, it works everywhere.
 - **Haptics do not fire on web.** iOS Safari has no vibration API, so the heavy
   impact on a hard swing is native-only.
