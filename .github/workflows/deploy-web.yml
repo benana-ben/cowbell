@@ -1,0 +1,58 @@
+# Builds the web export and publishes it to GitHub Pages.
+#
+# dist/ stays gitignored: the site is built from source on every push rather
+# than committed, so the published page cannot drift from main.
+#
+# Requires Pages to be enabled once, with Settings > Pages > Source set to
+# "GitHub Actions" rather than a branch.
+name: Deploy web build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Never let two deploys race; the newest push wins.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx expo export --platform web
+
+      # Pages would otherwise run Jekyll, which ignores directories starting
+      # with an underscore -- and the whole bundle lives in _expo.
+      - run: touch dist/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
