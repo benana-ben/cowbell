@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
+import { Platform, StyleSheet, Text, View, Pressable } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Accelerometer } from 'expo-sensors';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { SwingDetector } from './src/swingDetector';
+import { startWebMotion } from './src/webMotion';
+import { initWebAudio, unlockWebAudio, playWebSample } from './src/webAudio';
 
 // Mississippi State maroon.
 const MAROON = '#5D1725';
@@ -33,12 +35,15 @@ export default function App() {
   const [count, setCount] = useState(0);
   const [level, setLevel] = useState(0);
   const [error, setError] = useState(null);
+  const [motionOn, setMotionOn] = useState(false);
 
   const pool = useRef([]);
   const cursor = useRef(0);
   const detector = useRef(new SwingDetector());
   const countRef = useRef(0);
   const decayTimer = useRef(null);
+  const stopWebMotion = useRef(null);
+  const voicesUnlocked = useRef(false);
 
   // ---------------------------------------------------------------- audio --
   useEffect(() => {
@@ -47,6 +52,13 @@ export default function App() {
 
     (async () => {
       try {
+        if (Platform.OS === 'web') {
+          const ok = await initWebAudio(SAMPLES);
+          if (!ok) setError('This browser has no Web Audio support.');
+          if (!cancelled) setReady(true);
+          return;
+        }
+
         await setAudioModeAsync({
           // The whole point is ringing it at a game, so it has to sound even
           // with the ringer switch off.
@@ -84,7 +96,27 @@ export default function App() {
     };
   }, []);
 
+  const ring = useCallback((velocity) => {
+    if (velocity > 0.75) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+    }
+
+    countRef.current += 1;
+    setCount(countRef.current);
+    setLevel(velocity);
+    if (decayTimer.current) clearTimeout(decayTimer.current);
+    decayTimer.current = setTimeout(() => setLevel(0), 260);
+  }, []);
+
   const strike = useCallback((velocity) => {
+    const vol = Math.max(0.05, Math.min(1, velocity));
+
+    if (Platform.OS === 'web') {
+      playWebSample(cursor.current++, vol);
+      ring(velocity);
+      return;
+    }
+
     const voices = pool.current;
     if (!voices.length) return;
 
@@ -113,20 +145,46 @@ export default function App() {
       // A voice failing should never take the app down mid-swing.
     }
 
-    if (velocity > 0.75) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
-    }
+    ring(velocity);
+  }, []);
 
-    countRef.current += 1;
-    setCount(countRef.current);
-    setLevel(velocity);
-    if (decayTimer.current) clearTimeout(decayTimer.current);
-    decayTimer.current = setTimeout(() => setLevel(0), 260);
+  // An AudioContext starts suspended and only resumes from inside a user
+  // gesture, so the first press on the bell is what makes every later swing
+  // audible. See src/webAudio.js for why this is not the expo-audio pool.
+  const unlockVoices = useCallback(() => {
+    if (voicesUnlocked.current) return;
+    voicesUnlocked.current = true;
+
+    unlockWebAudio();
+  }, []);
+
+  // Web only. iOS grants motion access only from inside a user gesture, so
+  // this hangs off the bell's onPress rather than off an effect.
+  const enableWebMotion = useCallback(async () => {
+    if (stopWebMotion.current) return;
+
+    const res = await startWebMotion((x, y, z, t) => {
+      const hit = detector.current.push(x, y, z, t);
+      if (hit) strike(hit.velocity);
+    });
+
+    if (res.ok) {
+      stopWebMotion.current = res.stop;
+      setMotionOn(true);
+      setError(null);
+    } else {
+      setError(res.reason);
+    }
+  }, [strike]);
+
+  useEffect(() => () => {
+    if (stopWebMotion.current) stopWebMotion.current();
   }, []);
 
   // --------------------------------------------------------------- motion --
   useEffect(() => {
-    if (!ready) return;
+    // Web has no usable expo-sensors accelerometer; see src/webMotion.js.
+    if (!ready || Platform.OS === 'web') return;
     let sub;
     let alive = true;
 
@@ -164,7 +222,11 @@ export default function App() {
 
       <Pressable
         style={({ pressed }) => [styles.bell, pressed && styles.bellPressed]}
-        onPress={() => strike(0.85)}
+        onPress={() => {
+          if (Platform.OS === 'web') unlockVoices();
+          strike(0.85);
+          if (Platform.OS === 'web') enableWebMotion();
+        }}
       >
         <View style={[styles.meter, { opacity: level * 0.9 }]} />
         <Text style={styles.count}>{count}</Text>
@@ -176,6 +238,11 @@ export default function App() {
           <Text style={styles.error}>{error}</Text>
         ) : !ready ? (
           <Text style={styles.hint}>Loading the bell…</Text>
+        ) : Platform.OS === 'web' && !motionOn ? (
+          <Text style={styles.hint}>
+            Tap the bell once to swing it{'\n'}
+            <Text style={styles.hintDim}>the browser has to ask first</Text>
+          </Text>
         ) : (
           <Text style={styles.hint}>
             Swing it like you mean it{'\n'}
