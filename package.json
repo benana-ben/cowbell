@@ -20,7 +20,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node tools/test_detector.mjs"
+    "test": "node tools/test_detector.mjs",
+    "build:web": "expo export --platform web && node tools/finish-web.mjs"
   },
   "private": true
 }

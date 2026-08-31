@@ -35,11 +35,9 @@ jobs:
 
       - run: npm ci
 
-      - run: npx expo export --platform web
-
-      # Pages would otherwise run Jekyll, which ignores directories starting
-      # with an underscore -- and the whole bundle lives in _expo.
-      - run: touch dist/.nojekyll
+      # Also writes the home-screen metadata and .nojekyll; see
+      # tools/finish-web.mjs.
+      - run: npm run build:web
 
       - uses: actions/configure-pages@v5
 
