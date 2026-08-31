@@ -35,6 +35,8 @@ double-hit survives while a single swing still cannot machine-gun.
 ```
 App.js                     UI, audio voice pool, sensor wiring
 src/swingDetector.js       Pure swing-detection logic, no framework deps
+src/webMotion.js           DeviceMotion feed for the web build
+src/webAudio.js            AudioContext playback for the web build
 assets/final/              The four bell samples the app ships
 assets/raw/                Extracted audio from the source recordings
 assets/bell/               Intermediate cuts from both candidate bells
@@ -137,6 +139,58 @@ Rebuild the sample set from the source recordings:
 python tools/cut_samples.py
 ```
 
+## The web build
+
+The app can also run as a plain web page: no Expo Go, no dev server on the
+laptop, no Apple Developer account, nothing to reinstall every 90 days. Build
+it and serve the result anywhere static:
+
+```bash
+npx expo export --platform web    # writes dist/
+```
+
+Open it in Safari and use Add to Home Screen; it gets an icon and runs
+full-screen. This is the only untethered option that costs nothing. TestFlight
+is not an alternative to it -- TestFlight *is* the paid Developer Program.
+
+**It has to be served over https.** iOS reports motion only in a secure
+context, so a plain http page will render and ring on tap but never respond to
+a swing. For testing on a phone against a laptop, a self-signed certificate is
+enough; Safari will warn once and let you through.
+
+**The first tap does two jobs.** iOS grants motion access and resumes a
+suspended AudioContext only from inside a user gesture, so neither the sensor
+nor the sound can start on their own. The hint text asks for that tap, and the
+bell doubles as the gesture.
+
+### Neither expo-sensors nor expo-audio works here
+
+Both needed replacing on web, for unrelated reasons. This is not a matter of
+taste, so do not "simplify" either one back to the SDK module.
+
+`expo-sensors` ships a web accelerometer that listens to `deviceorientation`
+and reports tilt angles converted to radians. That signal has neither the
+gravity magnitude nor the reversal spikes `SwingDetector` looks for, and the
+module exposes no `addListener`, so attaching to it throws before any of that
+matters. `src/webMotion.js` reads `DeviceMotionEvent` directly instead;
+`accelerationIncludingGravity` divided by 9.80665 converts m/s^2 into the g
+units the detector already expects, which leaves the detector and its
+thresholds untouched.
+
+`expo-audio` builds one `HTMLAudioElement` per voice. iOS unlocks those
+individually and only inside a user gesture, so a tap unlocks exactly the one
+voice it happens to play while the other eleven stay blocked -- and blocked
+playback surfaces as an unhandled rejection rather than a thrown error, so it
+fails silently. Priming them with `play()`/`pause()` does not help either: the
+immediate pause aborts the play request. Instrumenting the phone showed 44
+rejections against 32 strikes, every playback refused. `src/webAudio.js` uses a
+single `AudioContext` with a fresh `BufferSourceNode` per strike, which has no
+per-element unlock at all and makes the voice pool, the voice stealing and the
+decay bookkeeping unnecessary on this path.
+
+Native is unaffected by all of this and still uses `expo-sensors` and the
+`expo-audio` player pool.
+
 ## Provenance
 
 Every sample the app ships traces back through `tools/` to a recording of the
@@ -186,3 +240,10 @@ Worth knowing before starting:
 - **Detector thresholds are calibrated against synthetic motion** matching the
   measured rhythm, not against real accelerometer traces. They will likely want
   adjusting on a real phone.
+- **The web build's behavior with the ringer switch off is unverified.**
+  `src/webAudio.js` sets `navigator.audioSession.type` where Safari supports it
+  (16.4+), which should let it ring through the switch the way
+  `playsInSilentMode` does natively, but that has not been tested. Older Safari
+  has no such API and the switch will win there.
+- **Haptics do not fire on web.** iOS Safari has no vibration API, so the heavy
+  impact on a hard swing is native-only.
