@@ -5,6 +5,7 @@ import { Accelerometer } from 'expo-sensors';
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { SwingDetector } from './src/swingDetector';
+import { HapticPolicy } from './src/hapticPolicy';
 import { startWebMotion } from './src/webMotion';
 import { initWebAudio, unlockWebAudio, playWebSample } from './src/webAudio';
 
@@ -30,6 +31,18 @@ const DECAY_MS = 210;           // measured decay of this bell
 // between samples.
 const SENSOR_INTERVAL_MS = 10;
 
+// The policy picks a grade for each strike; this is the expo-haptics impact
+// that plays it. Mid-ring taps go out as Rigid, the shortest of the five
+// styles, so sustained ringing is felt as a rhythm and not as one buzz. See
+// src/hapticPolicy.js.
+function playHaptic(tap) {
+  const S = Haptics.ImpactFeedbackStyle;
+  const style = tap.sharp
+    ? (tap.grade === 'light' ? S.Light : S.Rigid)
+    : (tap.grade === 'heavy' ? S.Heavy : tap.grade === 'medium' ? S.Medium : S.Light);
+  Haptics.impactAsync(style).catch(() => {});
+}
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [count, setCount] = useState(0);
@@ -40,6 +53,7 @@ export default function App() {
   const pool = useRef([]);
   const cursor = useRef(0);
   const detector = useRef(new SwingDetector());
+  const haptics = useRef(new HapticPolicy());
   const countRef = useRef(0);
   const decayTimer = useRef(null);
   const stopWebMotion = useRef(null);
@@ -97,9 +111,8 @@ export default function App() {
   }, []);
 
   const ring = useCallback((velocity) => {
-    if (velocity > 0.75) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
-    }
+    const tap = haptics.current.onStrike(velocity, Date.now());
+    if (tap) playHaptic(tap);
 
     countRef.current += 1;
     setCount(countRef.current);

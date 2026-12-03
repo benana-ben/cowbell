@@ -35,6 +35,7 @@ double-hit survives while a single swing still cannot machine-gun.
 ```
 App.js                     UI, audio voice pool, sensor wiring
 src/swingDetector.js       Pure swing-detection logic, no framework deps
+src/hapticPolicy.js        Which tap each strike gets, no framework deps
 src/webMotion.js           DeviceMotion feed for the web build
 src/webAudio.js            AudioContext playback for the web build
 assets/final/              The four bell samples the app ships
@@ -58,6 +59,7 @@ All Python, standard library only, no dependencies.
 | `tools/ab_bells.py` | Renders two candidate bells side by side |
 | `tools/synth_cowbell.py` | Synthesized fallback bell, kept for reference |
 | `tools/test_detector.mjs` | Validates the detector against measured rhythm (Node) |
+| `tools/test_haptics.mjs` | Validates the haptic policy against the same rhythm (Node) |
 | `tools/start.mjs` | Starts the dev server with the LAN address pinned (Node) |
 
 Audio extraction from the source `.MOV` files uses ffmpeg, supplied by the
@@ -207,28 +209,34 @@ subprocess.run([ff,'-y','-i','assets/IMG_9190.MOV','-map','0:a:0','-vn','-ac','1
 '-ar','48000','-c:a','pcm_s16le','assets/raw/take2.wav'])"
 ```
 
-## Wanted for v1.01
+## Haptics
 
-**Haptics that track the motion.** Today the haptic is binary: one Heavy impact
-above 0.75 velocity, nothing below. It should instead follow how the bell is
-actually being rung, so slow ringing and fast ringing feel different in the hand
-rather than producing the same thump or none at all.
+Every strike taps, and the tap follows the swing. `src/hapticPolicy.js` grades
+each strike light, medium, or heavy by its velocity. v1.0 gave one Heavy impact
+above 0.75 velocity and nothing below it.
 
-Worth knowing before starting:
+Two limits of the Taptic Engine shape the policy:
 
-- The cheap version maps velocity onto `ImpactFeedbackStyle` (Soft, Light,
-  Medium, Rigid, Heavy). Better than binary, still stepped rather than continuous.
-- The taptic engine will not keep up with sustained fast ringing. At the measured
-  7.9 strikes/sec the requests need throttling or coalescing, or they queue and
-  drift out of sync with the audio, which feels worse than no haptics at all.
-- Genuinely continuous, parameterized haptics means iOS Core Haptics with
-  intensity and sharpness curves. That is not reachable from `expo-haptics` and
-  would need a development build instead of Expo Go, which also means an Apple
-  Developer account. Worth confirming the stepped version is not good enough
-  before taking that on.
-- The swing rate is already available: `SwingDetector` returns `dtMs` alongside
-  velocity on every strike, so ring tempo can drive the haptic without any new
-  sensor work.
+- Two impacts 60 ms apart do not feel like two. The clapper double-hit still
+  sounds, but its second tap is dropped (anything inside 85 ms of the last tap).
+- A Heavy impact outlasts the 127 ms between strikes at the measured 7.9
+  strikes/sec, so a train of them blurs into a buzz. Once strikes are closer than
+  170 ms the tap steps down a grade and plays as Rigid, the shortest style, so
+  the hand feels the tempo. The strike that starts a ring still lands Heavy.
+
+The thresholds are in `HAPTIC_DEFAULTS` and were chosen from the measurements,
+not yet tuned by feel on the phone. `node tools/test_haptics.mjs` checks the
+policy without one.
+
+The web build has no haptics on iOS. Safari does not implement vibration.
+
+### Still wanted: continuous haptics
+
+Five fixed impact styles is as far as `expo-haptics` and Expo Go reach.
+Intensity and sharpness as continuous values means iOS Core Haptics, which
+needs a development build and so an Apple Developer account. The policy already
+returns a 0..1 intensity beside each grade, which is the input that build would
+take.
 
 ## Known gaps
 
