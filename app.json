@@ -2,7 +2,7 @@
   "expo": {
     "name": "Cowbell",
     "slug": "cowbell",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icons/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,11 +13,12 @@
       "backgroundColor": "#5D1725"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.benjaminharding.cowbell",
       "infoPlist": {
         "NSMotionUsageDescription": "Cowbell reads motion so the bell rings when you swing your phone.",
-        "UIBackgroundModes": []
+        "UIBackgroundModes": [],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
